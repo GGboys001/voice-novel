@@ -1,8 +1,20 @@
-# Voice Novel
+<div align="center">
+  <img src="./resources/icon.png" alt="Voice Novel Logo" width="96" />
+  <h1>Voice Novel</h1>
+  <p>面向 Windows 桌面的本地多角色有声书制作工作台</p>
+  <p>
+    <img src="https://img.shields.io/badge/version-1.2.0-5354d8" alt="Version 1.2.0" />
+    <img src="https://img.shields.io/badge/platform-Windows%20x64-0078d4" alt="Windows x64" />
+    <img src="https://img.shields.io/badge/Electron-45-47848f" alt="Electron 45" />
+    <img src="https://img.shields.io/badge/React-19-149eca" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-5-3178c6" alt="TypeScript" />
+  </p>
+  <p>
+    <strong>简体中文</strong> · <a href="./README.en.md">English</a>
+  </p>
+</div>
 
-简体中文 | [English](./README.en.md)
-
-**Voice Novel** 是一款面向 Windows 桌面的本地多角色有声书制作工作台。它将小说文本导入、LLM 自动角色拆分与语音标签标注、人工逐句校对、多角色独立音色绑定、断点续传式批量配音以及内置 FFmpeg 音频导出整合在一个开箱即用的桌面应用中。
+**Voice Novel** 将小说文本导入、LLM 自动角色拆分与语音标签标注、人工逐句校对、多角色独立音色绑定、断点续传式批量配音以及内置 FFmpeg 音频导出整合在一个开箱即用的桌面应用中。
 
 ---
 

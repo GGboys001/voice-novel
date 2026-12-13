@@ -1,8 +1,20 @@
-# Voice Novel
+<div align="center">
+  <img src="./resources/icon.png" alt="Voice Novel Logo" width="96" />
+  <h1>Voice Novel</h1>
+  <p>Local-first Windows desktop workbench for multi-voice audiobooks</p>
+  <p>
+    <img src="https://img.shields.io/badge/version-1.2.0-5354d8" alt="Version 1.2.0" />
+    <img src="https://img.shields.io/badge/platform-Windows%20x64-0078d4" alt="Windows x64" />
+    <img src="https://img.shields.io/badge/Electron-45-47848f" alt="Electron 45" />
+    <img src="https://img.shields.io/badge/React-19-149eca" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-5-3178c6" alt="TypeScript" />
+  </p>
+  <p>
+    <a href="https://github.com/GGboys001/voice-novel">简体中文</a> · <strong>English</strong>
+  </p>
+</div>
 
-[简体中文](./README.md) | English
-
-**Voice Novel** is a local-first Windows desktop workbench for producing multi-voice audiobooks from novels. It combines novel import, LLM-powered speaker diarization and vocal expression tagging, line-by-line proofreading, per-character TTS voice binding, resumable batch synthesis, and bundled FFmpeg MP3/WAV export in a single standalone desktop app.
+**Voice Novel** combines novel import, LLM-powered speaker diarization and vocal expression tagging, line-by-line proofreading, per-character TTS voice binding, resumable batch synthesis, and bundled FFmpeg MP3/WAV export in a single standalone desktop app.
 
 ---
 
