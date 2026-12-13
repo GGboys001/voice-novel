@@ -18,6 +18,20 @@
 
 ---
 
+## Screenshots
+
+### Main Workbench (Light / Dark Mode)
+
+| Light Mode | Dark Mode |
+| :---: | :---: |
+| ![Voice Novel Light Workbench](./docs/screenshots/workspace-light.png) | ![Voice Novel Dark Workbench](./docs/screenshots/workspace-dark.png) |
+
+### Provider & Voice Settings
+
+![Voice Novel Settings](./docs/screenshots/settings.png)
+
+---
+
 ## Key Features
 
 - **Multi-Role Speaker Splitting & Proofreading**: Import UTF-8 or GB18030 `.txt` / `.md` novels with automatic chapter and dialogue segmentation. Use an LLM to label narration and character lines; uncertain lines are flagged for manual review. Reassign speakers, edit spoken text, split lines at the cursor, merge adjacent lines, and consolidate character aliases. Manually edited lines are automatically locked against overwrites on re-analysis.

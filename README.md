@@ -18,6 +18,20 @@
 
 ---
 
+## 界面预览
+
+### 主工作台（浅色 / 深色模式）
+
+| 浅色模式 | 深色模式 |
+| :---: | :---: |
+| ![Voice Novel 浅色工作台](./docs/screenshots/workspace-light.png) | ![Voice Novel 深色工作台](./docs/screenshots/workspace-dark.png) |
+
+### 模型与音色设置
+
+![Voice Novel 模型与音色设置](./docs/screenshots/settings.png)
+
+---
+
 ## 核心特性
 
 - **多角色自动拆分与校对**：支持 UTF-8 / GB18030 小说导入与自动分章分句，调用 LLM 识别旁白与角色说话人；无法确定的台词自动标记为「待确认」，支持逐句改派角色、编辑文本、光标处拆分、合并下句与角色别名合并；人工校对过的台词自动锁定，重新分析时不会被覆盖。
