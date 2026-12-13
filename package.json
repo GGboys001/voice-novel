@@ -1,0 +1,36 @@
+{
+  "name": "voice-novel",
+  "productName": "Voice Novel",
+  "version": "1.2.0",
+  "private": true,
+  "description": "多角色有声书制作工作台",
+  "author": "Voice Novel",
+  "main": "out/main/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run check && electron-vite build",
+    "dist": "npm run build && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/win32-x64": "4.1.0",
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0",
+    "zod": "^4.0.0"
+  }
+}

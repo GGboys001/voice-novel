@@ -1,0 +1,628 @@
+.vn-settings {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 94vw);
+  max-width: 100%;
+  height: min(780px, 90vh);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.vn-settings .vn-s-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.vn-settings .vn-s-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.vn-settings .vn-s-header nav {
+  display: flex;
+  gap: 6px;
+  margin-left: 8px;
+  flex: 1;
+}
+
+.vn-settings .vn-s-header nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.vn-settings .vn-s-header nav button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.vn-settings .vn-s-header nav button span {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.vn-settings .vn-s-header nav button[aria-current='page'] {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-fg);
+  font-weight: 600;
+}
+
+.vn-settings .vn-s-header nav button[aria-current='page'] span {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.vn-settings .vn-s-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.vn-settings .vn-s-close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.vn-settings .vn-s-body {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  flex: 1;
+  min-height: 0;
+}
+
+.vn-settings aside {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--surface-side);
+  min-height: 0;
+}
+
+.vn-settings .vn-s-list-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vn-settings .vn-s-list-head strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.vn-settings .vn-s-list-head strong span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.vn-settings .vn-s-list-head select {
+  display: none;
+}
+
+.vn-settings .vn-s-items {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vn-settings .vn-s-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.vn-settings .vn-s-item:hover {
+  border-color: var(--border);
+  background: var(--surface-hover);
+}
+
+.vn-settings .vn-s-item[aria-current='true'],
+.vn-settings .vn-s-item.vn-s-new {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.vn-settings .vn-s-item strong {
+  font-size: 14px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.vn-settings .vn-s-item span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary-fg);
+  background: var(--surface);
+  border: 1px solid var(--primary-border);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.vn-settings .vn-s-item small {
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.vn-settings form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.vn-settings .vn-s-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vn-settings .vn-s-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  flex: 1;
+}
+
+.vn-settings .vn-s-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vn-settings .vn-s-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary-fg);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vn-settings .vn-s-link:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.vn-settings .vn-s-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vn-settings .vn-s-delete:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.vn-settings .vn-s-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px;
+}
+
+.vn-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vn-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.vn-settings label small {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.vn-settings input[type='text'],
+.vn-settings input[type='url'],
+.vn-settings input[type='password'],
+.vn-settings input[type='number'],
+.vn-settings input:not([type]),
+.vn-settings select,
+.vn-settings textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.vn-settings .vn-s-code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.vn-settings .vn-s-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.vn-settings .vn-s-pair.vn-s-model {
+  grid-template-columns: 2fr 1fr;
+}
+
+.vn-settings .vn-s-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-top: -6px;
+}
+
+.vn-settings .vn-s-model-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.vn-settings .vn-s-model-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.vn-settings .vn-s-model-row button {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.vn-settings .vn-s-triple {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+}
+
+.vn-settings .vn-s-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vn-settings .vn-s-clear {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.vn-settings .vn-s-clear input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+}
+
+.vn-settings .vn-s-template {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.vn-settings .vn-s-template strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.vn-settings .vn-s-template small {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.vn-settings .vn-s-template code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--primary-soft);
+  color: var(--primary-fg);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+
+.vn-settings .vn-s-template details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary-fg);
+  margin-top: 4px;
+}
+
+.vn-settings .vn-s-template pre {
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 12px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.vn-settings .vn-s-speed {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.vn-settings .vn-s-speed label {
+  flex: 1;
+}
+
+.vn-settings .vn-s-speed input[type='number'] {
+  width: 84px;
+}
+
+.vn-settings .vn-s-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 48px 20px;
+  color: var(--text-muted);
+}
+
+.vn-settings .vn-s-empty strong {
+  font-size: 16px;
+  color: var(--text);
+}
+
+.vn-settings .vn-s-empty p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.vn-settings .vn-s-confirm,
+.vn-settings .vn-s-feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.vn-settings .vn-s-confirm {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.vn-settings .vn-s-confirm span {
+  flex: 1;
+}
+
+.vn-settings .vn-s-feedback {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.vn-settings .vn-s-feedback.vn-s-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.vn-settings footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.vn-settings footer small {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.vn-settings .vn-s-primary,
+.vn-settings .vn-s-outline,
+.vn-settings .vn-s-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vn-settings .vn-s-primary {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.vn-settings .vn-s-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.vn-settings .vn-s-outline {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.vn-settings .vn-s-outline:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.vn-settings .vn-s-danger {
+  border: 1px solid var(--danger);
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.vn-settings button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.vn-settings:not([data-theme='dark'] *) {
+  --primary: #5354d8;
+  --primary-soft: #eeefff;
+  --border: #e1e6ef;
+}
+
+.vn-settings :is(form, fieldset, label, .vn-s-scroll, .vn-s-items) {
+  min-width: 0;
+  min-height: 0;
+}
+
+.vn-settings .vn-s-item { flex-shrink: 0; }
+.vn-settings .vn-s-feedback { overflow-wrap: anywhere; max-height: 16vh; overflow-y: auto; }
+.vn-settings .vn-s-library { gap: 10px; background: var(--surface-side); }
+.vn-settings .vn-s-library textarea { resize: vertical; line-height: 1.7; }
+.vn-settings .vn-s-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vn-settings .vn-s-tools strong { margin-right: auto; }
+.vn-settings .vn-s-tools button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .vn-settings .vn-s-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .vn-settings .vn-s-header { flex-wrap: wrap; gap: 4px; padding: 6px 10px; }
+  .vn-settings .vn-s-close { margin-left: auto; }
+  .vn-settings .vn-s-header nav { order: 1; flex-basis: 100%; margin: 0; }
+  .vn-settings .vn-s-header nav button { flex: 1; justify-content: center; padding: 0 3px; }
+  .vn-settings .vn-s-header nav button span,
+  .vn-settings .vn-s-list-head strong { display: none; }
+  .vn-settings .vn-s-list-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 6px 12px; }
+  .vn-settings footer { flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+  .vn-settings footer small { flex-basis: 100%; order: 1; }
+  .vn-settings aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .vn-settings .vn-s-list-head select {
+    display: block;
+  }
+  .vn-settings .vn-s-items {
+    display: none;
+  }
+  .vn-settings .vn-s-triple {
+    grid-template-columns: 1fr;
+  }
+}

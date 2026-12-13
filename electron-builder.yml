@@ -1,0 +1,22 @@
+appId: com.voicenovel.studio
+productName: Voice Novel
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe
+    to: ffmpeg.exe
+  - from: resources
+    to: assets
+win:
+  icon: resources/icon.ico
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  installerLanguages: [zh_CN, en_US]
+  artifactName: Voice-Novel-Setup-${version}.${ext}
