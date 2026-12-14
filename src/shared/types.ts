@@ -52,13 +52,16 @@ export interface BookInfo { id: string; title: string; updated: number; count: n
 export interface ParsedChapter { title: string; text: string }
 export interface Label { id: string; speaker: string | null }
 export interface Scope { chapterId?: string; segmentId?: string; onlyPending?: boolean; failedOnly?: boolean }
+export type AnnotationMode = 'speakers' | 'tags' | 'both'
 export interface Job {
-  kind: 'analyze' | 'direct' | 'synthesize' | 'export'
+  kind: 'annotate' | 'analyze' | 'direct' | 'synthesize' | 'export'
   state: 'running' | 'paused' | 'finished' | 'interrupted'
   scope: Scope
   done: number
   total: number
   failed: number
+  pending?: number
+  skippedTags?: number
   message: string
 }
 export interface State { book: Book | null; books: BookInfo[]; settings: Settings; job: Job | null }
@@ -74,9 +77,13 @@ export interface CatalogRequest { provider: Provider; key?: string }
 export type Command = SettingsChange
   | { type: 'create'; title: string; text: string }
   | { type: 'open' | 'chapter'; id: string }
+  | { type: 'removeBook'; id: string }
+  | { type: 'removeChapter'; id: string }
+  | { type: 'removeSegment'; id: string }
   | { type: 'role'; role: Role }
   | { type: 'mergeRole'; from: string; into: string }
   | { type: 'line'; id: string; roleId: string; text: string; splitAt?: number; mergeNext?: boolean }
+  | { type: 'annotate'; mode: AnnotationMode; scope: Scope }
   | { type: 'analyze' | 'direct' | 'synthesize'; scope: Scope }
   | { type: 'pause' | 'resume' | 'cancel' | 'dismiss' }
   | { type: 'export'; scope: Scope; format: 'wav' | 'mp3'; gapMs: number; separate: boolean }

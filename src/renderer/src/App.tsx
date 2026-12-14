@@ -6,9 +6,11 @@ import {
   Moon,
   Settings2,
   Sun,
+  Trash2,
   X
 } from 'lucide-react'
 import type {
+  AnnotationMode,
   Command,
   Preview,
   Segment,
@@ -16,13 +18,24 @@ import type {
   State,
   Voice
 } from '../../shared/types'
+import { resolveVoice } from '../../shared/audio'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { BatchDialog, type BatchMode } from './workspace/BatchDialog'
 import { ChapterSidebar } from './workspace/ChapterSidebar'
+import { GuideDialog } from './workspace/GuideDialog'
 import { ImportDialog } from './workspace/ImportDialog'
 import { PlayerBar, type Track } from './workspace/PlayerBar'
+import { RemoveDialog } from './workspace/RemoveDialog'
 import { RolePanel } from './workspace/RolePanel'
 import { SegmentList, type SegmentFilter } from './workspace/SegmentList'
+
+type BatchRequest = { mode: BatchMode; bookId: string; chapterId: string; segmentId?: string; initialAnnotation?: AnnotationMode }
+
+type Removal = {
+  command: Extract<Command, { type: 'removeBook' | 'removeChapter' | 'removeSegment' }>
+  title: string
+  description: string
+}
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -36,9 +49,9 @@ export function App() {
   const [track, setTrack] = useState<Track | null>(null)
   const [settingsTab, setSettingsTab] = useState<'llm' | 'tts' | 'voices' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  const [batchMode, setBatchMode] = useState<BatchMode>(null)
-  const [directId, setDirectId] = useState<string>()
+  const [batch, setBatch] = useState<BatchRequest | null>(null)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+  const [removal, setRemoval] = useState<Removal | null>(null)
   const objectUrlRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -142,7 +155,27 @@ export function App() {
     [chapter, selectedId, playSegment]
   )
 
-  if (!state || !book || !chapter) {
+  async function confirmRemoval() {
+    if (!removal || !book) return
+    const { command } = removal
+    const next = await dispatch(command)
+    const trackId = track?.segmentId
+    if (trackId && !next.book?.chapters.some(c => c.segments.some(s => s.id === trackId))) {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+      setTrack(null)
+    }
+    if (command.type === 'removeBook') {
+      setFilter('all')
+      setSelectedId('')
+    } else if (command.type === 'removeSegment' && chapter && selectedId === command.id) {
+      const index = chapter.segments.findIndex(s => s.id === command.id)
+      setSelectedId((chapter.segments[index + 1] ?? chapter.segments[index - 1])?.id ?? '')
+    }
+    setRemoval(null)
+  }
+
+  if (!state) {
     return (
       <div className="vn-app">
         <div className="vn-empty-state" style={{ gridRow: '1 / -1' }}>
@@ -153,9 +186,9 @@ export function App() {
     )
   }
 
-  const selectedSegment = chapter.segments.find(s => s.id === selectedId) ?? null
+  const selectedSegment = chapter?.segments.find(s => s.id === selectedId) ?? null
   const selectedRole = selectedSegment
-    ? book.roles.find(r => r.id === selectedSegment.roleId)
+    ? book?.roles.find(r => r.id === selectedSegment.roleId)
     : undefined
 
   return (
@@ -168,23 +201,31 @@ export function App() {
           Voice Novel
         </div>
 
-        <span className="vn-divider-v" aria-hidden="true" />
-
-        <div className="vn-book-select">
-          <select
-            aria-label="切换作品"
-            value={book.id}
-            disabled={jobBusy}
-            onChange={e => void dispatch({ type: 'open', id: e.target.value })}
-          >
-            {state.books.map(b => (
-              <option key={b.id} value={b.id}>
-                {b.title}（{b.count} 章）
-              </option>
-            ))}
-          </select>
-          {book.id === 'demo' && <span className="vn-demo-badge">示例作品</span>}
-        </div>
+        {book && <>
+          <span className="vn-divider-v" aria-hidden="true" />
+          <div className="vn-book-select">
+            <select
+              aria-label="切换作品"
+              value={book.id}
+              disabled={jobBusy}
+              onChange={e => void dispatch({ type: 'open', id: e.target.value })}
+            >
+              {state.books.map(b => (
+                <option key={b.id} value={b.id}>
+                  {b.title}（{b.count} 章）
+                </option>
+              ))}
+            </select>
+            {book.id === 'demo' && <span className="vn-demo-badge">示例作品</span>}
+            <button type="button" className="vn-icon-btn vn-delete-trigger" disabled={jobBusy}
+              aria-label="删除当前作品" title="删除当前作品" onClick={() => setRemoval({
+                command: { type: 'removeBook', id: book.id }, title: '删除作品？',
+                description: `「${book.title}」的 ${book.chapters.length} 章及其校对、批注记录将从工作台删除。`
+              })}>
+              <Trash2 size={16} />
+            </button>
+          </div>
+        </>}
 
         <div className="vn-topbar-spacer" />
 
@@ -207,6 +248,7 @@ export function App() {
             <Settings2 size={16} />
             模型与音色设置
           </button>
+          <GuideDialog />
           <button
             type="button"
             className="vn-icon-btn"
@@ -238,10 +280,15 @@ export function App() {
           </div>
         )}
 
-        <main className="vn-workspace" style={{ flex: 1 }}>
+        {book && chapter ? <main className="vn-workspace" style={{ flex: 1 }}>
           <ChapterSidebar
             book={book}
+            busy={jobBusy}
             onSelectChapter={id => void dispatch({ type: 'chapter', id })}
+            onRemoveChapter={target => setRemoval({
+              command: { type: 'removeChapter', id: target.id }, title: '删除章节？',
+              description: `「${target.title}」及其中的 ${target.segments.length} 条台词将从「${book.title}」中删除。`
+            })}
           />
 
           <SegmentList
@@ -256,17 +303,20 @@ export function App() {
               await dispatch({ type: 'line', ...cmd })
             }}
             onPlaySegment={playSegment}
+            onRemoveSegment={seg => setRemoval({
+              command: { type: 'removeSegment', id: seg.id }, title: '删除台词？',
+              description: `将从「${chapter.title}」中删除「${seg.text.slice(0, 60)}${seg.text.length > 60 ? '…' : ''}」。`
+            })}
             onSynthesizeSegment={async seg => {
               await dispatch({ type: 'synthesize', scope: { segmentId: seg.id } })
             }}
             settings={state.settings}
-            onOpenAnalyze={() => setBatchMode('analyze')}
-            onOpenDirect={id => {
-              setDirectId(id)
-              setBatchMode('direct')
-            }}
-            onOpenSynthesize={() => setBatchMode('synthesize')}
-            onOpenExport={() => setBatchMode('export')}
+            onOpenAnnotate={segment => setBatch({
+              mode: 'annotate', bookId: book.id, chapterId: chapter.id, segmentId: segment?.id,
+              initialAnnotation: segment && resolveVoice(book, state.settings, segment)?.provider.tagLibrary?.trim() ? 'tags' : 'speakers'
+            })}
+            onOpenSynthesize={() => setBatch({ mode: 'synthesize', bookId: book.id, chapterId: chapter.id })}
+            onOpenExport={() => setBatch({ mode: 'export', bookId: book.id, chapterId: chapter.id })}
           />
 
           <RolePanel
@@ -282,10 +332,16 @@ export function App() {
             onPreviewVoice={handlePreviewVoice}
             onOpenVoiceSettings={() => setSettingsTab('voices')}
           />
-        </main>
+        </main> : <main className="vn-empty-state" style={{ flex: 1 }}>
+          <strong>还没有作品</strong>
+          <span>导入 TXT 或 Markdown 文本，开始制作有声书。</span>
+          <button type="button" className="vn-btn vn-btn-primary" onClick={() => setImportOpen(true)}>
+            <FilePlus2 size={16} />导入小说
+          </button>
+        </main>}
       </div>
 
-      <PlayerBar
+      {book && chapter && <PlayerBar
         track={track}
         selectedSegment={selectedSegment}
         selectedRole={selectedRole}
@@ -304,7 +360,10 @@ export function App() {
         onReveal={async () => {
           await window.studio.reveal()
         }}
-      />
+      />}
+
+      {removal && <RemoveDialog title={removal.title} description={removal.description}
+        onCancel={() => setRemoval(null)} onConfirm={confirmRemoval} />}
 
       {settingsTab && (
         <div className="vn-dialog-overlay" role="dialog" aria-modal="true" aria-label="模型与音色设置">
@@ -329,18 +388,17 @@ export function App() {
         }}
       />
 
-      <BatchDialog
-        key={batchMode ?? 'closed'}
-        mode={batchMode}
-        directId={batchMode === 'direct' ? directId : undefined}
-        onStartDirect={async scope => {
-          await dispatch({ type: 'direct', scope })
-        }}
+      {book && batch?.bookId === book.id && <BatchDialog
+        key={batch.segmentId ?? batch.mode}
+        mode={batch.mode}
+        chapterId={batch.chapterId}
+        segmentId={batch.segmentId}
+        initialAnnotation={batch.initialAnnotation}
         book={book}
         settings={state.settings}
-        onClose={() => setBatchMode(null)}
-        onStartAnalyze={async scope => {
-          await dispatch({ type: 'analyze', scope })
+        onClose={() => setBatch(null)}
+        onStartAnnotate={async (mode, scope) => {
+          await dispatch({ type: 'annotate', mode, scope })
         }}
         onStartSynthesize={async scope => {
           await dispatch({ type: 'synthesize', scope })
@@ -350,7 +408,7 @@ export function App() {
         }}
         onJumpToPending={() => setFilter('pending')}
         onOpenSettings={tab => setSettingsTab(tab)}
-      />
+      />}
     </div>
   )
 }

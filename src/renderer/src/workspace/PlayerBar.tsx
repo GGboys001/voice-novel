@@ -39,6 +39,7 @@ function fmt(sec: number): string {
 }
 
 const JOB_LABELS: Record<Job['kind'], string> = {
+  annotate: '切分与标注',
   analyze: 'LLM 角色标注',
   direct: '语音标签标注',
   synthesize: '批量配音合成',
@@ -134,7 +135,7 @@ export function PlayerBar({
             {job.failed > 0 ? `（异常 ${job.failed}）` : ''}
           </span>
           <span style={{ flex: 1, color: 'var(--text-muted)' }}>
-            {job.message || (isPaused ? '已暂停' : isRunning ? '处理中…' : '')}
+            {isPaused ? '已暂停' : job.message || (isRunning ? '处理中…' : '')}
           </span>
           {isRunning && (
             <button

@@ -1,20 +1,27 @@
 import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Bot, CircleAlert, Download, Sparkles, Wand2, X } from 'lucide-react'
-import { validDirection } from '../../../shared/direction'
-import { resolveVoice, scopeLines, summarize } from '../../../shared/audio'
-import type { Book, Scope, Settings } from '../../../shared/types'
+import { Bot, CircleAlert, Download, Sparkles, X } from 'lucide-react'
+import { annotationTargets } from '../../../shared/annotation'
+import { summarize } from '../../../shared/audio'
+import type { AnnotationMode, Book, Scope, Settings } from '../../../shared/types'
 
-export type BatchMode = 'analyze' | 'direct' | 'synthesize' | 'export' | null
+export type BatchMode = 'annotate' | 'synthesize' | 'export'
+
+const annotationChoices: { value: AnnotationMode; label: string; description: string }[] = [
+  { value: 'speakers', label: '仅识别说话人', description: '区分旁白和角色，不生成新的语音标签。' },
+  { value: 'tags', label: '仅添加语音标签', description: '沿用已有说话人，不改角色归属。' },
+  { value: 'both', label: '先识别说话人，再加语音标签', description: '根据识别结果和角色音色，选用对应的标签库。' }
+]
 
 interface BatchDialogProps {
-  directId?: string
-  onStartDirect: (scope: Scope) => Promise<void>
+  chapterId: string
+  segmentId?: string
+  initialAnnotation?: AnnotationMode
   mode: BatchMode
   book: Book
   settings: Settings
   onClose: () => void
-  onStartAnalyze: (scope: Scope) => Promise<void>
+  onStartAnnotate: (mode: AnnotationMode, scope: Scope) => Promise<void>
   onStartSynthesize: (scope: Scope) => Promise<void>
   onStartExport: (opts: {
     scope: Scope
@@ -28,18 +35,20 @@ interface BatchDialogProps {
 
 export function BatchDialog({
   mode,
-  directId,
-  onStartDirect,
+  chapterId,
+  segmentId,
+  initialAnnotation = 'speakers',
   book,
   settings,
   onClose,
-  onStartAnalyze,
+  onStartAnnotate,
   onStartSynthesize,
   onStartExport,
   onJumpToPending,
   onOpenSettings
 }: BatchDialogProps) {
   const [range, setRange] = useState<'chapter' | 'book'>('chapter')
+  const [annotation, setAnnotation] = useState(initialAnnotation)
   const [onlyPending, setOnlyPending] = useState(false)
   const [failedOnly, setFailedOnly] = useState(false)
   const [format, setFormat] = useState<'mp3' | 'wav'>('mp3')
@@ -48,28 +57,24 @@ export function BatchDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  if (!mode) return null
-
   const scope: Scope = {
-    segmentId: directId,
-    chapterId: range === 'chapter' ? book.chapterId : undefined,
-    onlyPending: mode === 'analyze' && onlyPending ? true : undefined,
-    failedOnly: mode !== 'export' && failedOnly ? true : undefined
+    segmentId,
+    chapterId: range === 'chapter' ? chapterId : undefined,
+    onlyPending: mode === 'annotate' && annotation !== 'tags' && !segmentId && onlyPending ? true : undefined,
+    failedOnly: mode !== 'export' && !segmentId && failedOnly ? true : undefined
   }
   const stats = summarize(book, settings, scope)
   const activeLLM = settings.providers.find(p => p.kind === 'llm' && p.id === settings.llmId)
   const missingAudio = stats.total - stats.ready
-  const directLines = mode === 'direct' ? scopeLines(book, scope) : []
-  const directTargets = directLines.filter(l => resolveVoice(book, settings, l)?.provider.tagLibrary?.trim())
-  const directTodo = directId ? directTargets.length : directTargets.filter(l => !validDirection(book, settings, l)).length
-  const directSkipped = directLines.length - directTargets.length
+  const targets = mode === 'annotate' ? annotationTargets(book, settings, scope, annotation) : null
+  const hasTargets = !!(targets?.speakers.length || targets?.tags.length)
+  const single = segmentId && book.chapters.find(ch => ch.id === chapterId)?.segments.find(line => line.id === segmentId)
 
   async function run() {
     setBusy(true)
     setError('')
     try {
-      if (mode === 'analyze') await onStartAnalyze(scope)
-      else if (mode === 'direct') await onStartDirect(scope)
+      if (mode === 'annotate') await onStartAnnotate(annotation, scope)
       else if (mode === 'synthesize') await onStartSynthesize(scope)
       else await onStartExport({ scope, format, gapMs, separate: range === 'book' && separate })
       onClose()
@@ -81,22 +86,16 @@ export function BatchDialog({
   }
 
   return (
-    <Dialog.Root open={!!mode} onOpenChange={v => !v && !busy && onClose()}>
+    <Dialog.Root open onOpenChange={v => !v && !busy && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="vn-dialog-overlay">
           <Dialog.Content className="vn-dialog" aria-describedby={undefined}>
             <div className="vn-dialog-head">
               <Dialog.Title style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {mode === 'analyze' && (
+                {mode === 'annotate' && (
                   <>
                     <Bot size={18} />
-                    LLM 自动标注说话人
-                  </>
-                )}
-                {mode === 'direct' && (
-                  <>
-                    <Wand2 size={18} />
-                    LLM 标注语音标签
+                    {segmentId ? '切分与标注 · 本句' : '切分与标注'}
                   </>
                 )}
                 {mode === 'synthesize' && (
@@ -124,7 +123,7 @@ export function BatchDialog({
             </div>
 
             <div className="vn-dialog-body">
-              {!(mode === 'direct' && directId) && (
+              {!segmentId && (
                 <label className="vn-field">
                   处理范围
                   <select value={range} onChange={e => setRange(e.target.value as 'chapter' | 'book')}>
@@ -134,91 +133,64 @@ export function BatchDialog({
                 </label>
               )}
 
-              {mode === 'direct' && (
+              {targets && (
                 <>
+                  {single && <div className="vn-stat-box">
+                    <small>本次只标注这一句</small>
+                    <strong>{single.text.slice(0, 80)}{single.text.length > 80 ? '…' : ''}</strong>
+                  </div>}
+                  <fieldset className="vn-annotation-options" disabled={busy}>
+                    <legend>标注内容</legend>
+                    {annotationChoices.map(choice => <label key={choice.value}>
+                      <input type="radio" name="annotation" value={choice.value}
+                        checked={annotation === choice.value} onChange={() => { setAnnotation(choice.value); setError('') }} />
+                      <span><strong>{choice.label}</strong><small>{choice.description}</small></span>
+                    </label>)}
+                  </fieldset>
+                  {!segmentId && <div className="vn-annotation-filters">
+                    {annotation !== 'tags' && <label>
+                      <input type="checkbox" checked={onlyPending} onChange={e => setOnlyPending(e.target.checked)} />
+                      仅处理「待确认」台词
+                    </label>}
+                    <label>
+                      <input type="checkbox" checked={failedOnly} onChange={e => setFailedOnly(e.target.checked)} />
+                      仅重试「异常」台词
+                    </label>
+                  </div>}
                   <div className="vn-stat-box">
-                    <small>
-                      {directId
-                        ? '重新标注选中的这一句，已有标注会被替换'
-                        : '按每个角色所绑定 TTS 的标签库，结合前后文标注语气、情绪和副语言；已有且有效的标注不会重做'}
-                    </small>
+                    <small>{activeLLM ? `语言模型：${activeLLM.name} (${activeLLM.model || '自定义'})` : '尚未配置 LLM'}</small>
                     <strong>
-                      {directId ? '仅这一句' : `本次标注 ${directTodo} 句`}
-                      {directSkipped > 0 ? ` · 跳过 ${directSkipped} 句未绑定标签库音色` : ''}
+                      {annotation !== 'tags' && `识别说话人 ${targets.speakers.length} 句`}
+                      {annotation === 'both' && ' · '}
+                      {annotation !== 'speakers' && `${annotation === 'both' ? '当前可' : ''}标语音标签 ${targets.tags.length} 句`}
                     </strong>
+                    {annotation !== 'tags' && <small>人工锁定的说话人不会被覆盖。</small>}
+                    {annotation !== 'speakers' && <small>
+                      {segmentId ? '说话人不变时，只在重标成功后替换旧标签。' : '保留已有且有效的语音标签。'}
+                      {annotation === 'both' ? '标签数量按识别结果重算。' : ''}
+                      {!hasTargets && targets.withoutLibrary > 0 ? '范围内没有符合条件的音色和标签库。' : '没有绑定标签库的台词会跳过。'}
+                    </small>}
                   </div>
                   {!activeLLM && (
                     <div className="vn-seg-error">
                       <CircleAlert size={15} />
-                      <span style={{ flex: 1 }}>语音标签需要使用语言模型（LLM），请先配置并选择。</span>
-                      <button
-                        type="button"
-                        className="vn-btn vn-btn-sm"
-                        onClick={() => {
-                          onClose()
-                          onOpenSettings('llm')
-                        }}
-                      >
+                      <span style={{ flex: 1 }}>请先配置并选择语言模型（LLM）。</span>
+                      <button type="button" className="vn-btn vn-btn-sm" onClick={() => {
+                        onClose()
+                        onOpenSettings('llm')
+                      }}>
                         去配置 LLM
                       </button>
                     </div>
                   )}
-                  {!directTargets.length && (
-                    <div className="vn-seg-error">
-                      <CircleAlert size={15} />
-                      <span style={{ flex: 1 }}>范围内没有绑定到带标签库 TTS 的台词。</span>
-                      <button
-                        type="button"
-                        className="vn-btn vn-btn-sm"
-                        onClick={() => {
-                          onClose()
-                          onOpenSettings('tts')
-                        }}
-                      >
+                  {annotation !== 'speakers' && !hasTargets && targets.withoutLibrary > 0 && (
+                    <div className="vn-stat-box">
+                      <small>为角色绑定音色，并在对应的 TTS 配置中填写标签库。</small>
+                      <button type="button" className="vn-btn vn-btn-sm" style={{ alignSelf: 'start' }} onClick={() => {
+                        onClose()
+                        onOpenSettings('tts')
+                      }}>
                         配置标签库
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {mode === 'analyze' && (
-                <>
-                  <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={onlyPending}
-                        onChange={e => setOnlyPending(e.target.checked)}
-                      />
-                      仅分析「待确认」片段
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={failedOnly}
-                        onChange={e => setFailedOnly(e.target.checked)}
-                      />
-                      仅重试「异常」片段
-                    </label>
-                  </div>
-                  <div className="vn-stat-box">
-                    <small>当前语言模型（人工校对过的台词会自动保留，不会被覆盖）</small>
-                    <strong>{activeLLM ? `${activeLLM.name} (${activeLLM.model || '自定义'})` : '尚未配置 LLM'}</strong>
-                  </div>
-                  {!activeLLM && (
-                    <div className="vn-seg-error">
-                      <CircleAlert size={15} />
-                      <span style={{ flex: 1 }}>请先在设置中配置并选择语言模型（LLM）。</span>
-                      <button
-                        type="button"
-                        className="vn-btn vn-btn-sm"
-                        onClick={() => {
-                          onClose()
-                          onOpenSettings('llm')
-                        }}
-                      >
-                        去配置 LLM
                       </button>
                     </div>
                   )}
@@ -342,9 +314,10 @@ export function BatchDialog({
                 </>
               )}
 
-              {(mode === 'analyze' || mode === 'direct' || mode === 'synthesize') && (
+              {mode !== 'export' && (
                 <small style={{ color: 'var(--text-muted)' }}>
-                  提示：点击开始后会调用您配置的第三方或本地接口，按服务商计费规则可能产生费用。
+                  {mode === 'annotate' && '漏标或异常结果会自动复核一次。'}
+                  请求会发给您配置的服务，可能产生费用。
                 </small>
               )}
 
@@ -364,8 +337,7 @@ export function BatchDialog({
                 className="vn-btn vn-btn-primary"
                 disabled={
                   busy ||
-                  (mode === 'analyze' && !activeLLM) ||
-                  (mode === 'direct' && (!activeLLM || directTodo === 0)) ||
+                  (mode === 'annotate' && (!activeLLM || !hasTargets)) ||
                   (mode === 'synthesize' && (stats.pending > 0 || stats.unbound > 0 || stats.chars === 0)) ||
                   (mode === 'export' && (stats.total === 0 || missingAudio > 0))
                 }

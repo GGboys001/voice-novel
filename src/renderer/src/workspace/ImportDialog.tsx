@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { FileText, Upload, X } from 'lucide-react'
+import { ChapterGuide, chapterSample } from './ChapterGuide'
 
 interface ImportDialogProps {
   open: boolean
@@ -14,6 +15,7 @@ export function ImportDialog({ open, onClose, onCreate }: ImportDialogProps) {
   const [preview, setPreview] = useState<{ title: string; length: number }[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const textInput = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -49,6 +51,14 @@ export function ImportDialog({ open, onClose, onCreate }: ImportDialogProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : '读取文件失败。')
     }
+  }
+
+  function fillExample() {
+    if (busy || text.trim()) return
+    setTitle(current => current.trim() ? current : '分章示例')
+    setText(chapterSample)
+    setError('')
+    textInput.current?.focus()
   }
 
   async function submit() {
@@ -125,12 +135,21 @@ export function ImportDialog({ open, onClose, onCreate }: ImportDialogProps) {
               <label className="vn-field">
                 小说正文
                 <textarea
+                  ref={textInput}
                   rows={8}
                   value={text}
                   placeholder="粘贴小说内容，系统会自动识别“第一章 / Chapter 1 / 序章”等标题分章；无标题时按单章处理。"
                   onChange={e => setText(e.target.value)}
                 />
               </label>
+
+              <details className="vn-import-guide">
+                <summary>章节怎么识别？查看规则与示例</summary>
+                <ChapterGuide />
+                {!text.trim() && <button type="button" className="vn-btn vn-btn-sm" disabled={busy} onClick={fillExample}>
+                  填入分章示例
+                </button>}
+              </details>
 
               {preview.length > 0 && (
                 <div>

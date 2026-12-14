@@ -35,6 +35,8 @@ export function RolePanel({
     affected: number
   } | null>(null)
   const [previewingId, setPreviewingId] = useState<string | null>(null)
+  const [voiceProviders, setVoiceProviders] = useState(() => new Map<string, string>())
+  const tts = settings.providers.filter(p => p.kind === 'tts')
 
   const lineCounts = new Map<string, { total: number; cached: number }>()
   for (const ch of book.chapters) {
@@ -225,7 +227,13 @@ export function RolePanel({
           {book.roles.map(role => {
             const palette = roleColor(role.color)
             const counts = lineCounts.get(role.id) ?? { total: 0, cached: 0 }
-            const boundVoice = settings.voices.find(v => v.id === role.voiceId)
+            const voice = settings.voices.find(v => v.id === role.voiceId)
+            const boundProvider = tts.find(p => p.id === voice?.providerId)
+            const boundVoice = boundProvider ? voice : undefined
+            const provider = tts.find(p => p.id === voiceProviders.get(role.id)) ?? boundProvider ?? (tts.length === 1 ? tts[0] : undefined)
+            const voices = provider ? settings.voices.filter(v => v.providerId === provider.id) : []
+            const outsideScope = boundVoice && boundVoice.providerId !== provider?.id
+            const emptyLabel = !tts.length ? '请先添加 TTS 配置' : !provider ? '请先选择 TTS 配置' : !voices.length ? '此配置暂无音色' : '选择音色'
             const isNarrator = role.id === 'narrator'
             const isEditing = editingId === role.id
             const isMerging = mergingId === role.id
@@ -293,15 +301,33 @@ export function RolePanel({
                   </div>
                 )}
 
+                {tts.length > 0 && <label className="vn-role-voice-row vn-role-provider">
+                  <span>TTS 配置</span>
+                  <select
+                    aria-label={`${role.name}的 TTS 配置`}
+                    value={provider?.id ?? ''}
+                    disabled={busy}
+                    onChange={e => {
+                      const id = e.target.value
+                      setVoiceProviders(prev => new Map(prev).set(role.id, id))
+                      setVoiceConfirm(prev => prev?.role.id === role.id ? null : prev)
+                    }}
+                  >
+                    <option value="" disabled>请选择 TTS 配置</option>
+                    {tts.map(p => <option key={p.id} value={p.id}>{p.name}{p.model ? ` · ${p.model}` : ''}</option>)}
+                  </select>
+                </label>}
+                {outsideScope && <small className="vn-role-provider">当前绑定：{boundProvider?.name} · {boundVoice.name}</small>}
                 <div className="vn-role-voice-row">
                   <select
                     aria-label={`${role.name}的音色`}
-                    value={boundVoice ? role.voiceId : ''}
-                    disabled={busy}
+                    value={boundVoice?.id ?? ''}
+                    disabled={busy || (!voices.length && !boundVoice)}
                     onChange={e => void handleVoiceChange(role, e.target.value)}
                   >
-                    <option value="">未绑定音色</option>
-                    {settings.voices.map(v => (
+                    {outsideScope && <option value={boundVoice.id} disabled>{emptyLabel}</option>}
+                    <option value="" disabled={!boundVoice}>{boundVoice ? '解除绑定' : emptyLabel}</option>
+                    {voices.map(v => (
                       <option key={v.id} value={v.id}>
                         {v.name} ({v.voiceId})
                       </option>

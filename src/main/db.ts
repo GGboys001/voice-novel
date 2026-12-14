@@ -21,9 +21,10 @@ export class Library {
       CREATE INDEX IF NOT EXISTS chapter_order ON chapters (project, seq);
     `)
   }
-  private atomic(fn: () => void) {
+  private atomic<T>(fn: () => T): T {
     this.db.exec('BEGIN IMMEDIATE')
-    try { fn(); this.db.exec('COMMIT') } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    try { const result = fn(); this.db.exec('COMMIT'); return result }
+    catch (e) { this.db.exec('ROLLBACK'); throw e }
   }
   private get(id: string) {
     return this.db.prepare('SELECT data FROM kv WHERE id=?').get(id)?.data as string | undefined
@@ -50,13 +51,27 @@ export class Library {
       this.set('settings', JSON.stringify(settings))
     })
   }
+  // 缺少 current 代表尚未初始化；空字符串代表用户已经删光作品。
+  get initialized() { return this.get('current') !== undefined }
   list() {
-    return this.db.prepare('SELECT id, title, updated, count FROM projects ORDER BY updated DESC').all() as unknown as BookInfo[]
+    return this.db.prepare('SELECT id, title, updated, count FROM projects ORDER BY updated DESC, rowid DESC').all() as unknown as BookInfo[]
   }
-  load(id = this.get('current')): {book: Book; job: Job | null} | null {
-    if (!id) return null
+  load(id?: string): {book: Book; job: Job | null} | null {
+    if (id !== undefined) {
+      const saved = this.readBook(id)
+      if (!saved) throw new Error('找不到这部作品。')
+      return saved
+    }
+    const current = this.get('current')
+    return (current ? this.readBook(current) : null) ?? this.latestBook()
+  }
+  private latestBook() {
+    const id = this.db.prepare('SELECT id FROM projects ORDER BY updated DESC, rowid DESC LIMIT 1').get()?.id
+    return typeof id === 'string' ? this.readBook(id) : null
+  }
+  private readBook(id: string): {book: Book; job: Job | null} | null {
     const row = this.db.prepare('SELECT data, job FROM projects WHERE id=?').get(id)
-    if (!row) throw new Error('找不到这部作品。')
+    if (!row) return null
     const book: Book = JSON.parse(row.data as string)
     book.chapters = this.db.prepare('SELECT data FROM chapters WHERE project=? ORDER BY seq').all(id)
       .map(c => JSON.parse(c.data as string))
@@ -65,19 +80,42 @@ export class Library {
       job.state = 'interrupted'
       job.message = '上次任务中断，已保留完成的片段。'
     }
-    this.set('current', id)
     return { book, job }
+  }
+  private putProject(book: Book, job: Job | null) {
+    const { chapters, ...info } = book
+    this.db.prepare('INSERT OR REPLACE INTO projects VALUES (?,?,?,?,?,?)')
+      .run(book.id, book.title, Date.now(), chapters.length, JSON.stringify(info), JSON.stringify(job))
+    this.set('current', book.id)
   }
   // 配音时只重写有变化的章节，进度和片段在同一个事务提交。
   save(book: Book, job: Job | null, dirty?: Chapter[]) {
-    const { chapters, ...info } = book
+    const { chapters } = book
     this.atomic(() => {
-      this.db.prepare('INSERT OR REPLACE INTO projects VALUES (?,?,?,?,?,?)')
-        .run(book.id, book.title, Date.now(), chapters.length, JSON.stringify(info), JSON.stringify(job))
+      this.putProject(book,job)
       const put = this.db.prepare('INSERT OR REPLACE INTO chapters VALUES (?,?,?,?)')
       if (dirty) for (const ch of dirty) put.run(book.id, chapters.indexOf(ch), ch.id, JSON.stringify(ch))
       else chapters.forEach((ch, seq) => put.run(book.id, seq, ch.id, JSON.stringify(ch)))
-      this.set('current', book.id)
+    })
+  }
+  removeChapter(book: Book, id: string) {
+    this.atomic(() => {
+      const row = this.db.prepare('DELETE FROM chapters WHERE project=? AND id=? RETURNING seq').get(book.id,id)
+      if (!row) throw new Error('章节不存在。')
+      this.db.prepare('UPDATE chapters SET seq=seq-1 WHERE project=? AND seq>?').run(book.id,row.seq)
+      this.putProject(book,null)
+    })
+  }
+  removeBook(id: string) {
+    return this.atomic(() => {
+      this.db.prepare('DELETE FROM chapters WHERE project=?').run(id)
+      if (!this.db.prepare('DELETE FROM projects WHERE id=?').run(id).changes) throw new Error('找不到这部作品。')
+      const next = this.latestBook()
+      if (next?.job?.state === 'interrupted') {
+        this.db.prepare('UPDATE projects SET job=? WHERE id=?').run(JSON.stringify(next.job),next.book.id)
+      }
+      this.set('current', next?.book.id ?? '')
+      return next
     })
   }
   close() { this.db.close() }

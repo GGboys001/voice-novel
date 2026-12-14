@@ -3,7 +3,7 @@
   <h1>Voice Novel</h1>
   <p>Local-first Windows desktop workbench for multi-voice audiobooks</p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.2.0-5354d8" alt="Version 1.2.0" />
+    <img src="https://img.shields.io/badge/version-1.3.0-5354d8" alt="Version 1.3.0" />
     <img src="https://img.shields.io/badge/platform-Windows%20x64-0078d4" alt="Windows x64" />
     <img src="https://img.shields.io/badge/Electron-45-47848f" alt="Electron 45" />
     <img src="https://img.shields.io/badge/React-19-149eca" alt="React 19" />
@@ -49,11 +49,13 @@
 
 ## Quick Start
 
-1. **Configure Providers & Voices**: Open **Settings** in the top bar, add at least one LLM and one TTS provider (use **Fetch Models** where supported), then register voices under **Voices** and click **Preview** to verify playback.
+Open the **Beginner's Guide** from the top bar for step-by-step instructions. The import dialog also explains chapter detection and can fill in a two-chapter example.
+
+1. **Configure Providers & Voices**: Open **Settings** in the top bar, add at least one LLM and one TTS provider (use **Fetch Models** where supported), then select a TTS configuration under **Voices**, register its voices, and click **Preview** to verify playback.
 2. **Import a Novel**: Click **Import Novel** to load a UTF-8 / GB18030 `.txt` or `.md` file or paste text directly, preview the detected chapters, and create your project. On first launch, a built-in sample story is loaded so you can explore the workspace immediately.
-3. **LLM Labeling & Proofreading**: Run **LLM Role Labeling** to assign narration and character speakers. Review flagged lines in the center script editor, adjust speakers or spoken text, and split or merge segments as needed.
-4. **Bind Character Voices**: Assign distinct voices to the narrator and each character in the right-hand role panel, and merge duplicate character aliases when needed.
-5. **Vocal Tags (Optional)**: If your TTS provider has a vocal tag library configured, run **Vocal Tags** per chapter or book—or re-tag individual lines—and inspect the marked script before synthesis.
+3. **Segmentation & Annotation**: Use **Segmentation & Annotation** to identify speakers, add vocal tags, or do both in that order. Missing or invalid results get one focused review pass. Lines whose speakers still cannot be identified stay pending for manual review.
+4. **Bind Character Voices**: Choose a TTS configuration for the narrator or a character in the right-hand role panel, then bind one of its voices. Browsing another configuration leaves the existing binding unchanged.
+5. **Vocal Tags (Optional)**: After binding voices, use the vocal-tags-only option in **Segmentation & Annotation** for a chapter, the whole book, or a single line. Each line uses only the tag library of its bound voice's TTS configuration. Lines without a library are skipped, and batch jobs keep existing valid tags.
 6. **Batch Synthesize & Export**: Start **Batch Synthesize** after reviewing segment counts and character totals (untagged lines are tagged automatically before synthesis). Once complete, open **Export Audio** to choose MP3 or WAV, pause duration between lines, and single-file or per-chapter output.
 
 ---
@@ -85,7 +87,7 @@ For services that do not match a built-in preset, switch to **Custom HTTP**. Bot
 | Common | `$model` (model ID), `$key` (API key; headers containing `$key` are omitted automatically when no key is set) |
 | LLM | `$system` (system prompt), `$prompt` (user prompt) |
 | TTS | `$text` (spoken text), `$voice` (Voice ID), `$speed` (playback speed; `"$speed"` as a standalone value becomes a JSON number) |
-| Vocal Tags | `$raw` (original text), `$marked` (text with bracketed tags), `$tone` / `$emotion` / `$paralanguage` (tag names without brackets, or empty string when untagged) |
+| Vocal Tags | `$raw` (original text), `$marked` (tagged text with delimiters preserved), `$tone` / `$emotion` / `$paralanguage` (tag names without outer delimiters, or empty string when untagged) |
 
 ### Example Configurations
 
@@ -127,6 +129,10 @@ For services that do not match a built-in preset, switch to **Custom HTTP**. Bot
 
 ---
 
+## Deleting Project Content
+
+Use the trash button next to the project selector to delete the current project, the trash button in the chapter list to delete a chapter, or select a line and click its delete button. Deletion requires confirmation and does not remove imported source files or exported audio. Projects must keep at least one chapter, and chapters must keep at least one line. Deletion is disabled while a job is running or paused.
+
 ## Vocal Tag Library
 
 Each TTS provider can hold its own vocal tag library to guide how the LLM annotates delivery:
@@ -138,8 +144,9 @@ Use tags sparingly based on context. Leave ordinary narration untagged.
 [sigh] Paralanguage: a quiet sigh during a resigned pause.
 ```
 
-- **Format**: Define one tag per line as `[tag] description` (1–80 characters, unique, no brackets, control characters, or leading/trailing whitespace). Other lines act as free-form instructions to the LLM.
-- **Text Integrity Check**: Only declared tags may be inserted and original text characters cannot be altered. Invalid LLM output is rejected and never sent to TTS.
+- **Format**: Define one tag per line as `[tag] description` or `(tag) description`. Names are 1–80 characters and must not contain their own delimiter type, control characters, or leading/trailing whitespace. Full tags must be unique. Other lines are instructions for the LLM. For example, `(laugh) A short laugh` sends `(laugh)` unchanged in inline mode.
+- **MiniMax Pauses**: Declare `<#x#> Insert a pause` on its own line in the bound tag library to enable pause markers such as `<#0.5#>`. Durations range from 0.01 to 99.99 seconds, with up to two decimal places, and are passed unchanged. API parameter notes such as `happy Joy` do not register inline tags.
+- **Text Integrity Check**: Only markers declared by the bound configuration may be inserted. The app reports undeclared tags, invalid pauses, and changes to original text separately. Invalid spoken text is never sent to TTS.
 - **Delivery Modes**: Choose **Inline Tags** (`$text` receives the tagged text) or **Separate Fields** (`$text` stays clean while `$tone`, `$emotion`, and `$paralanguage` map to dedicated fields in Custom HTTP templates).
 
 ---

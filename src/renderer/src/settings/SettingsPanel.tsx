@@ -23,20 +23,20 @@ const tabs = [
   { id: 'voices', icon: Mic, name: '音色管理', tag: '' }
 ] as const
 
-function entries(settings: Settings, tab: Tab): Entry[] {
-  return tab === 'voices' ? settings.voices : settings.providers.filter(p => p.kind === tab)
+function entries(settings: Settings, tab: Tab, providerId: string): Entry[] {
+  return tab === 'voices' ? settings.voices.filter(v => v.providerId === providerId) : settings.providers.filter(p => p.kind === tab)
 }
 
-function createEntry(settings: Settings, tab: Tab): Entry {
+function createEntry(tab: Tab, providerId: string): Entry {
   if (tab !== 'voices') return newProvider(tab)
-  return { id: crypto.randomUUID(), name: '', voiceId: '', speed: 1,
-    providerId: settings.providers.find(p => p.kind === 'tts')?.id ?? '' }
+  return { id: crypto.randomUUID(), name: '', voiceId: '', speed: 1, providerId }
 }
 
-function firstEntry(settings: Settings, tab: Tab, exclude?: string): Entry {
-  const items = entries(settings, tab).filter(item => item.id !== exclude)
+function firstEntry(settings: Settings, tab: Tab, providerId: string, exclude?: string): Entry {
+  const items = entries(settings, tab, providerId).filter(item => item.id !== exclude)
   const current = tab === 'llm' && items.find(p => p.id === settings.llmId)
-  return current || items[0] || createEntry(settings, tab)
+  const tts = tab === 'tts' && items.find(p => p.id === providerId)
+  return current || tts || items[0] || createEntry(tab, providerId)
 }
 
 function checkedEntry(entry: Entry, tts: Provider[]): Entry {
@@ -60,7 +60,9 @@ function checkedEntry(entry: Entry, tts: Provider[]): Entry {
 
 export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay }: SettingsPanelProps) {
   const panel = useRef<HTMLDivElement>(null)
-  const [draft, setDraft] = useState(() => firstEntry(settings, initialTab))
+  const tts = settings.providers.filter(p => p.kind === 'tts')
+  const [selectedTtsId, setSelectedTtsId] = useState(() => tts[0]?.id ?? '')
+  const [draft, setDraft] = useState(() => firstEntry(settings, initialTab, selectedTtsId))
   // undefined 保留原密钥，空字符串只由明确的清空操作产生。
   const [apiKey, setApiKey] = useState<string>()
   const [testVoice, setTestVoice] = useState('')
@@ -72,14 +74,16 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
   const [catalog, setCatalog] = useState<CatalogItem[]>([])
 
   const tab = 'kind' in draft ? draft.kind : 'voices'
-  const items = entries(settings, tab)
+  const selectedTts = tts.find(p => p.id === selectedTtsId) ?? tts[0]
+  const providerId = selectedTts?.id ?? ''
+  const items = entries(settings, tab, providerId)
   const saved = items.find(item => item.id === draft.id)
-  const tts = settings.providers.filter(p => p.kind === 'tts')
-  const needsTts = tab === 'voices' && !tts.length
+  const needsTts = tab === 'voices' && !selectedTts
   const noun = tab === 'voices' ? '音色' : '配置'
   const key = apiKey === '' ? '' : apiKey?.trim() || undefined
 
   function open(entry: Entry) {
+    if ('kind' in entry && entry.kind === 'tts' && tts.some(p => p.id === entry.id)) setSelectedTtsId(entry.id)
     setDraft(entry)
     setApiKey(undefined)
     setTestVoice('')
@@ -152,6 +156,7 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
       const entry = checkedEntry(draft, tts)
       if ('kind' in entry) {
         await onChange({ type: 'provider', provider: entry, key })
+        if (entry.kind === 'tts') setSelectedTtsId(entry.id)
         setDraft({ ...entry, hasKey: key === undefined ? entry.hasKey : !!key })
         setApiKey(undefined)
       } else {
@@ -189,7 +194,7 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
       text: `确定删除${noun}“${entry.name}”吗？${usage}`, label: '确认删除',
       run: () => perform('remove', async () => {
         await onChange({ type: tab === 'voices' ? 'removeVoice' : 'removeProvider', id: entry.id })
-        open(firstEntry(settings, tab, entry.id))
+        open(firstEntry(settings, tab, providerId, entry.id))
         return `${noun}已删除。`
       })
     })
@@ -201,7 +206,7 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
       <nav aria-label="设置分类">
         {tabs.map(({ id, name, tag, icon: Icon }) => <button type="button" key={id} disabled={!!busy}
           aria-current={id === tab ? 'page' : undefined}
-          onClick={() => id !== tab && leave(() => open(firstEntry(settings, id)))}>
+          onClick={() => id !== tab && leave(() => open(firstEntry(settings, id, providerId)))}>
           <Icon size={17} />{name}{tag && <span>{tag}</span>}
         </button>)}
       </nav>
@@ -209,6 +214,17 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
     </header>
     <div className="vn-s-body">
       <aside>
+        {tab === 'voices' && selectedTts && <label className="vn-s-voice-provider">TTS 配置
+          <select value={providerId} disabled={!!busy} onChange={e => {
+            const id = e.target.value
+            leave(() => {
+              setSelectedTtsId(id)
+              open(firstEntry(settings, 'voices', id))
+            })
+          }}>
+            {tts.map(p => <option key={p.id} value={p.id}>{p.name} · {p.model || modeName(p.mode)}</option>)}
+          </select>
+        </label>}
         <div className="vn-s-list-head">
           <strong>{noun}列表 <span>{items.length}</span></strong>
           <select aria-label={`切换${noun}`} value={draft.id} disabled={!!busy}
@@ -220,7 +236,7 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
             {items.map(item => <option key={item.id} value={item.id}>{item.name}{tab === 'llm' && item.id === settings.llmId ? '（当前）' : ''}</option>)}
           </select>
           <button type="button" className="vn-s-link" disabled={!!busy || !saved || needsTts}
-            onClick={() => leave(() => open(createEntry(settings, tab)))}><Plus size={16} />新建{noun}</button>
+            onClick={() => leave(() => open(createEntry(tab, providerId)))}><Plus size={16} />新建{noun}</button>
         </div>
         <div className="vn-s-items">
           {!saved && !needsTts && <div className="vn-s-item vn-s-new">
@@ -257,13 +273,13 @@ export function SettingsPanel({ settings, initialTab, onChange, onClose, onPlay 
             <AudioLines size={32} />
             <strong>先添加语音合成服务</strong>
             <p>保存一项 TTS 配置后，就能为角色添加音色并试听。</p>
-            <button type="button" className="vn-s-primary" disabled={!!busy} onClick={() => open(firstEntry(settings, 'tts'))}>去配置 TTS</button>
+            <button type="button" className="vn-s-primary" disabled={!!busy} onClick={() => open(firstEntry(settings, 'tts', providerId))}>去配置 TTS</button>
           </div> : <fieldset disabled={!!busy}>
             {'kind' in draft
               ? <ProviderFields provider={draft} onEdit={edit} onImport={importLibrary} apiKey={apiKey} onKey={value => { setApiKey(value); setDirty(true) }}
                   testVoice={testVoice} onTestVoice={setTestVoice}
                   catalog={catalog} loadingModels={busy === 'models'} onFetchModels={() => void fetchModels()} />
-              : <VoiceFields voice={draft} providers={tts} onEdit={edit} text={sample} onText={setSample} />}
+              : <VoiceFields voice={draft} provider={selectedTts} onEdit={edit} text={sample} onText={setSample} />}
           </fieldset>}
         </div>
         {confirm ? <div className="vn-s-confirm" role="alert">

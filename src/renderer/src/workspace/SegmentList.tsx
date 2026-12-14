@@ -11,8 +11,8 @@ import {
   RotateCcw,
   Scissors,
   Sparkles,
-  Volume2,
-  Wand2
+  Trash2,
+  Volume2
 } from 'lucide-react'
 import type { Book, Chapter, Provider, Role, Segment, Settings } from '../../../shared/types'
 import { resolveVoice } from '../../../shared/audio'
@@ -20,6 +20,13 @@ import { DirectionPreview } from './DirectionPreview'
 import { PENDING_COLOR, roleColor } from './colors'
 
 export type SegmentFilter = 'all' | 'pending' | 'failed' | 'unvoiced'
+
+function matchesFilter(seg: Segment, filter: SegmentFilter) {
+  if (filter === 'pending') return !seg.roleId
+  if (filter === 'failed') return !!seg.error
+  if (filter === 'unvoiced') return !seg.audio
+  return true
+}
 
 interface SegmentListProps {
   book: Book
@@ -37,10 +44,10 @@ interface SegmentListProps {
     mergeNext?: boolean
   }) => Promise<void>
   onPlaySegment: (seg: Segment) => Promise<void>
+  onRemoveSegment: (seg: Segment) => void
   onSynthesizeSegment: (seg: Segment) => Promise<void>
   settings: Settings
-  onOpenDirect: (segmentId?: string) => void
-  onOpenAnalyze: () => void
+  onOpenAnnotate: (segment?: Segment) => void
   onOpenSynthesize: () => void
   onOpenExport: () => void
 }
@@ -49,6 +56,7 @@ interface SegmentRowProps {
   seg: Segment
   index: number
   isLast: boolean
+  onlySegment: boolean
   roles: Role[]
   selected: boolean
   busy: boolean
@@ -61,23 +69,26 @@ interface SegmentRowProps {
     mergeNext?: boolean
   }) => Promise<void>
   onPlay: () => Promise<void>
+  onRemove: () => void
   onSynthesize: () => Promise<void>
   provider?: Provider
-  onDirect: () => void
+  onAnnotate: () => void
 }
 
 function SegmentRow({
   provider,
-  onDirect,
+  onAnnotate,
   seg,
   index,
   isLast,
+  onlySegment,
   roles,
   selected,
   busy,
   onSelect,
   onEdit,
   onPlay,
+  onRemove,
   onSynthesize
 }: SegmentRowProps) {
   const [text, setText] = useState(seg.text)
@@ -217,16 +228,16 @@ function SegmentRow({
             </span>
           )}
           <span style={{ flex: 1 }} />
-          {provider?.tagLibrary?.trim() && (
+          {(!seg.locked || provider?.tagLibrary?.trim()) && (
             <button
               type="button"
               className="vn-btn vn-btn-sm"
               disabled={busy || dirty}
-              onClick={onDirect}
-              title="让 LLM 按本角色音色的标签库重新标注这一句"
+              onClick={onAnnotate}
+              title="只标注这一句"
             >
-              <Wand2 size={12} />
-              {seg.direction ? '重新标注' : '标注语气'}
+              <Bot size={12} />
+              标注本句
             </button>
           )}
           {dirty && (
@@ -279,6 +290,10 @@ function SegmentRow({
               合并下句
             </button>
           )}
+          <button type="button" className="vn-btn vn-btn-sm vn-delete-trigger" disabled={busy || onlySegment}
+            title={onlySegment ? '章节至少保留一条台词；可在左侧删除整章' : '删除这条台词'} onClick={onRemove}>
+            <Trash2 size={12} />删除台词
+          </button>
         </div>
       )}
     </article>
@@ -295,28 +310,22 @@ export function SegmentList({
   onSelect,
   onEditLine,
   onPlaySegment,
+  onRemoveSegment,
   onSynthesizeSegment,
   settings,
-  onOpenDirect,
-  onOpenAnalyze,
+  onOpenAnnotate,
   onOpenSynthesize,
   onOpenExport
 }: SegmentListProps) {
   const ttsFor = (roleId: string) =>
     resolveVoice(book, settings, { id: '', source: '', text: '', roleId, locked: false })?.provider
-  const libraries = [...new Set(book.roles.map(r => ttsFor(r.id)).filter(p => p?.tagLibrary?.trim()).map(p => p!.name))]
   const pendingCount = chapter.segments.filter(s => !s.roleId).length
   const failedCount = chapter.segments.filter(s => !!s.error).length
   const unvoicedCount = chapter.segments.filter(s => !s.audio).length
 
   const filtered = chapter.segments
     .map((seg, idx) => ({ seg, idx }))
-    .filter(({ seg }) => {
-      if (filter === 'pending') return !seg.roleId
-      if (filter === 'failed') return !!seg.error
-      if (filter === 'unvoiced') return !seg.audio
-      return true
-    })
+    .filter(({ seg }) => matchesFilter(seg, filter))
 
   return (
     <section className="vn-pane" aria-label="台词校对">
@@ -327,23 +336,12 @@ export function SegmentList({
             type="button"
             className="vn-btn vn-btn-soft vn-btn-sm"
             disabled={busy}
-            onClick={onOpenAnalyze}
+            onClick={() => onOpenAnnotate()}
+            title="识别说话人、添加语音标签，或依次完成两项"
           >
             <Bot size={14} />
-            LLM 标注
+            切分与标注
           </button>
-          {libraries.length > 0 && (
-            <button
-              type="button"
-              className="vn-btn vn-btn-sm"
-              disabled={busy}
-              onClick={() => onOpenDirect()}
-              title={`按标签库标注语气、情绪和副语言：${libraries.join('、')}`}
-            >
-              <Wand2 size={14} />
-              语音标签
-            </button>
-          )}
           <button
             type="button"
             className="vn-btn vn-btn-primary vn-btn-sm"
@@ -401,7 +399,7 @@ export function SegmentList({
           </button>
         </div>
         <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 'auto' }}>
-          点击任意台词可编辑文本、拆分或合并
+          点击任意台词可编辑、拆分、合并或删除
         </span>
       </div>
 
@@ -419,14 +417,16 @@ export function SegmentList({
                 seg={seg}
                 index={idx}
                 isLast={idx === chapter.segments.length - 1}
+                onlySegment={chapter.segments.length === 1}
                 roles={book.roles}
                 selected={seg.id === selectedId}
                 busy={busy}
                 provider={seg.roleId ? ttsFor(seg.roleId) : undefined}
-                onDirect={() => onOpenDirect(seg.id)}
+                onAnnotate={() => onOpenAnnotate(seg)}
                 onSelect={() => onSelect(seg.id)}
                 onEdit={onEditLine}
                 onPlay={() => onPlaySegment(seg)}
+                onRemove={() => onRemoveSegment(seg)}
                 onSynthesize={() => onSynthesizeSegment(seg)}
               />
             ))}

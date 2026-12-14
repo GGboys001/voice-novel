@@ -112,6 +112,11 @@
   min-height: 0;
 }
 
+.vn-settings .vn-s-voice-provider {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 .vn-settings .vn-s-list-head {
   display: flex;
   flex-direction: column;

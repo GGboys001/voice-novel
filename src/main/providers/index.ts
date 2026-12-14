@@ -8,7 +8,14 @@ const maxBase64 = 4 * Math.ceil(maxAudio / 3) + 64 * 1024
 const maxModels = 500
 
 // 只将本地生成的错误传回界面，不回显远端错误体、请求参数或 fetch 的异常详情。
-class ServiceError extends Error {}
+class ServiceError extends Error {
+  constructor(message: string, readonly kind?: 'retryable' | 'configuration') { super(message) }
+}
+
+export const isRetryableChatError = (error: unknown) => error instanceof ServiceError && error.kind === 'retryable'
+export const isChatConfigurationError = (error: unknown): error is Error => error instanceof ServiceError && error.kind === 'configuration'
+
+const missingModelText = (message = '语言模型未返回文本。') => new ServiceError(message, 'retryable')
 
 export type Raw = Resolved['raw']
 /** 语音合成的结果：音频字节，以及无文件头 PCM 时的解释参数 */
@@ -25,11 +32,13 @@ async function readBytes(response: Response, limit: number): Promise<Buffer> {
         : status === 429 ? '，请求过于频繁或额度不足'
         : status === 400 || status === 422 ? '，请检查模型 ID、音色和请求参数'
         : ''
-      throw new ServiceError(`模型服务请求失败（HTTP ${status}${hint}）。`)
+      const kind = status === 408 || status === 429 || status >= 500 ? 'retryable'
+        : [401, 402, 403, 404, 405, 410].includes(status) ? 'configuration' : undefined
+      throw new ServiceError(`模型服务请求失败（HTTP ${status}${hint}）。`, kind)
     }
     throw new ServiceError(tooLarge)
   }
-  if (!response.body) throw new ServiceError('模型返回了空响应。')
+  if (!response.body) throw new ServiceError('模型返回了空响应。', 'retryable')
   const chunks: Uint8Array[] = []
   let size = 0
   // 同时限制解压后和分块传输的实际字节数，提前退出会取消流。
@@ -38,13 +47,13 @@ async function readBytes(response: Response, limit: number): Promise<Buffer> {
     if (size > limit) throw new ServiceError(tooLarge)
     chunks.push(chunk)
   }
-  if (!size) throw new ServiceError('模型返回了空响应。')
+  if (!size) throw new ServiceError('模型返回了空响应。', 'retryable')
   return Buffer.concat(chunks, size)
 }
 
 function parseJson(data: Buffer): unknown {
   try { return JSON.parse(data.toString('utf8')) }
-  catch { throw new ServiceError('模型响应不是有效的 JSON。') }
+  catch { throw new ServiceError('模型响应不是有效的 JSON。', 'retryable') }
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -53,13 +62,13 @@ function record(value: unknown): Record<string, unknown> {
 
 function at(value: unknown, key: string): unknown {
   if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) {
-    throw new ServiceError('找不到指定的响应字段，请检查路径。')
+    throw new ServiceError('找不到指定的响应字段，请检查路径。', 'configuration')
   }
   return (value as Record<string, unknown>)[key]
 }
 
 function text(value: unknown, message = '响应字段应为非空字符串。'): string {
-  if (typeof value !== 'string' || !value.trim()) throw new ServiceError(message)
+  if (typeof value !== 'string' || !value.trim()) throw missingModelText(message)
   return value
 }
 
@@ -84,7 +93,7 @@ const refused = '模型拒绝回答该请求，请检查文本内容。'
 
 function fromOpenAI(data: Buffer): string {
   const choices = record(parseJson(data)).choices
-  if (!Array.isArray(choices) || !choices.length) throw new ServiceError('语言模型未返回结果。')
+  if (!Array.isArray(choices) || !choices.length) throw missingModelText('语言模型未返回结果。')
   const choice = record(choices[0])
   if (choice.finish_reason === 'length') throw new ServiceError(truncated)
   const message = record(choice.message)
@@ -98,13 +107,13 @@ function fromAnthropic(data: Buffer): string {
     throw new ServiceError(truncated)
   }
   if (json.stop_reason === 'refusal') throw new ServiceError(refused)
-  if (!Array.isArray(json.content)) throw new ServiceError('语言模型未返回结果。')
+  if (!Array.isArray(json.content)) throw missingModelText('语言模型未返回结果。')
   const out = json.content
     .map(block => record(block))
     .filter(block => block.type === 'text' && typeof block.text === 'string')
     .map(block => block.text as string)
     .join('')
-  if (!out.trim()) throw new ServiceError('语言模型未返回文本。')
+  if (!out.trim()) throw missingModelText()
   return out
 }
 
@@ -117,7 +126,7 @@ function candidateParts(data: Buffer): Array<Record<string, unknown>> {
   const json = record(parseJson(data))
   if (record(json.promptFeedback).blockReason) throw new ServiceError(refused)
   const candidates = json.candidates
-  if (!Array.isArray(candidates) || !candidates.length) throw new ServiceError('语言模型未返回结果。')
+  if (!Array.isArray(candidates) || !candidates.length) throw missingModelText('语言模型未返回结果。')
   const candidate = record(candidates[0])
   const finish = candidate.finishReason
   if (typeof finish === 'string' && finish !== 'STOP') {
@@ -135,7 +144,7 @@ function fromGemini(data: Buffer): string {
     .filter(part => typeof part.text === 'string' && part.thought !== true)
     .map(part => part.text as string)
     .join('')
-  if (!out.trim()) throw new ServiceError('语言模型未返回文本。')
+  if (!out.trim()) throw missingModelText()
   return out
 }
 
@@ -172,7 +181,12 @@ function authHeaders(source: Record<string, string>, key: string, expand: (s: st
 }
 
 async function request(p: Provider, key: string, input: ChatInput | SpeechInput, signal?: AbortSignal) {
-  const config = providerConfig(p)
+  signal?.throwIfAborted()
+  let config: Resolved
+  try { config = providerConfig(p) }
+  catch (e) {
+    throw new ServiceError(e instanceof Error ? e.message : '模型配置无效。', 'configuration')
+  }
   const timeout = AbortSignal.timeout(Math.ceil(p.timeout * 1000))
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
   const raw = 'text' in input ? input.text : ''
@@ -189,7 +203,9 @@ async function request(p: Provider, key: string, input: ChatInput | SpeechInput,
   const options = { signal: combined, redirect: 'error', credentials: 'omit' } as const
   try {
     combined.throwIfAborted()
-    const headers = authHeaders(config.headers, key, expand)
+    let headers: Headers
+    try { headers = authHeaders(config.headers, key, expand) }
+    catch { throw new ServiceError('模型请求头无效，请检查配置。', 'configuration') }
     let body: string
     if (config.encoding === 'form') {
       headers.set('Content-Type', 'application/x-www-form-urlencoded')
@@ -233,16 +249,16 @@ async function request(p: Provider, key: string, input: ChatInput | SpeechInput,
     }
   } catch (error) {
     if (signal?.aborted) throw new DOMException('请求已取消。', 'AbortError')
-    if (timeout.aborted) throw new ServiceError('模型请求超时。')
+    if (timeout.aborted) throw new ServiceError('模型请求超时。', 'retryable')
     if (error instanceof ServiceError) throw error
-    throw new ServiceError('模型请求失败，请检查服务地址、请求头和网络连接。')
+    throw new ServiceError('模型请求失败，请检查服务地址、请求头和网络连接。', 'retryable')
   }
 }
 
 export async function chat(p: Provider, key: string, system: string, prompt: string, signal?: AbortSignal): Promise<string> {
   if (p.kind !== 'llm') throw new Error('请选择语言模型。')
   const result = await request(p, key, { system, prompt }, signal)
-  if (!('text' in result)) throw new ServiceError('语言模型未返回文本。')
+  if (!('text' in result)) throw missingModelText()
   return result.text
 }
 

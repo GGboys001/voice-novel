@@ -123,10 +123,11 @@ export function ProviderFields({
         <strong>语音标签库</strong>
         <small role="status">{enabled ? '保存后启用' : '空库 · 不补标'} · {library.length} / 20000</small>
       </div>
-      <small>自由编写指导语，再按每行一个「[标签] 描述」列出服务支持的标签。仅绑定此 TTS，保存后分析和配音自动补标会调用当前语言模型（LLM），可能产生费用。</small>
-      <small>标签名为 1–80 字，不可重复，不能含方括号、控制符或首尾空格。</small>
+      <small>自由编写指导语，再按每行一个「[标签] 描述」或「(标签) 描述」列出服务支持的标签。仅对绑定此配置下音色的台词生效。AI 批注和自动补标会调用当前语言模型（LLM），可能产生费用。</small>
+      <small>标签名为 1–80 字，不能含同类括号、控制符或首尾空格；相同完整标签不可重复，行内模式会保留原来的括号。</small>
+      <small>如果服务支持 MiniMax 停顿语法，可另起一行写「{'<#x#>'} 插入停顿」，允许插入 0.01–99.99 秒的停顿，最多两位小数，例如 {'<#0.5#>'}。接口参数说明不会被当作行内标签。</small>
       <textarea aria-label="语音标签库" rows={6} maxLength={20000} value={library} spellCheck={false}
-        placeholder={'只在对话中使用，避免连续标注。\n[轻笑] 笑着说'} onChange={e => edit({ tagLibrary: e.target.value })} />
+        placeholder={'只在对话中使用，避免连续标注。\n[轻笑] 笑着说\n(laugh) 笑声'} onChange={e => edit({ tagLibrary: e.target.value })} />
       <div className="vn-s-tools">
         <button type="button" className="vn-s-link" onClick={() => edit({ tagLibrary: exampleLibrary })}>载入示例</button>
         <input hidden type="file" accept=".txt,.md" ref={fileInput} onChange={e => {
@@ -153,7 +154,7 @@ export function ProviderFields({
         <small>变量写在双引号内：<code>$model</code> 模型、<code>$key</code> 密钥、{llm
           ? <><code>$system</code> 系统提示、<code>$prompt</code> 用户提示</>
           : <><code>$text</code> 文本、<code>$voice</code> 音色 ID、<code>$speed</code> 语速</>}。请勿直接写入密钥。</small>
-        {!llm && <small>在请求体中按服务商要求映射字段：<code>$raw</code> 原文、<code>$marked</code> 带方括号标签的文本；<code>$tone</code> 语气、<code>$emotion</code> 情绪、<code>$paralanguage</code> 副语言各传一个不含方括号的标签名，未标注时为空字符串。</small>}
+        {!llm && <small>在请求体中按服务商要求映射字段：<code>$raw</code> 原文、<code>$marked</code> 带原样标签的文本；<code>$tone</code> 语气、<code>$emotion</code> 情绪、<code>$paralanguage</code> 副语言各传一个不带外层括号的标签名，未标注时为空字符串。</small>}
         <details>
           <summary><ChevronRight size={15} />查看请求与响应示例</summary>
           <pre>{`请求头\n{"Authorization": "Bearer $key"}\n\n请求体\n${llm
@@ -207,26 +208,22 @@ export function ProviderFields({
 
 interface VoiceFieldsProps {
   voice: Voice
-  providers: Provider[]
+  provider: Provider | undefined
   onEdit: (voice: Voice) => void
   text: string
   onText: (text: string) => void
 }
 
-export function VoiceFields({ voice: v, providers, onEdit, text, onText }: VoiceFieldsProps) {
+export function VoiceFields({ voice: v, provider, onEdit, text, onText }: VoiceFieldsProps) {
   const edit = (fields: Partial<Voice>) => onEdit({ ...v, ...fields })
-  const provider = providers.find(p => p.id === v.providerId)
   const clone = provider?.mode === 'gptsovits'
   return <>
     <div className="vn-s-pair">
       <label>音色名称
         <input value={v.name} maxLength={100} placeholder="例如 温柔女声" onChange={e => edit({ name: e.target.value })} />
       </label>
-      <label>语音合成服务（TTS）
-        <select value={v.providerId} onChange={e => edit({ providerId: e.target.value })}>
-          {!providers.some(p => p.id === v.providerId) && <option value={v.providerId} disabled>请选择 TTS 配置</option>}
-          {providers.map(p => <option key={p.id} value={p.id}>{p.name} · {p.model || modeName(p.mode)}</option>)}
-        </select>
+      <label>所属 TTS 配置
+        <input readOnly value={provider ? `${provider.name} · ${provider.model || modeName(provider.mode)}` : ''} />
       </label>
     </div>
     <label>{clone ? '参考音频路径（服务器上的路径）' : 'Voice ID'}

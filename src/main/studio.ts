@@ -4,28 +4,33 @@ import { join } from 'node:path'
 import type { Book, CatalogRequest, Command, Job, Provider, Settings, SettingsChange, State, Voice } from '../shared/types'
 import { modelsEndpoint, validateProvider } from '../shared/providers'
 import { scopeLines } from '../shared/audio'
-import { demoBook, editLine, makeBook, mergeRole, setRole } from './novel/project'
+import { demoBook, editLine, makeBook, mergeRole, removeChapter, removeSegment, setRole } from './novel/project'
 import { normalize } from './audio/synthesize'
-import { invalidate, Queue, type Output } from './audio/queue'
+import { active, invalidate, Queue, type Output } from './audio/queue'
 import { chat, listModels, speak } from './providers'
 import { Library } from './db'
 
 export class Studio {
-  book: Book
+  private currentBook: Book | null
   settings: Settings
   queue: Queue
   constructor(readonly db: Library, readonly ffmpeg: string, emit: (job: Job) => void) {
     this.settings = db.settings()
     const saved = db.load()
-    this.book = saved?.book ?? demoBook()
+    this.currentBook = saved?.book ?? (db.initialized ? null : demoBook())
     this.queue = new Queue(db,ffmpeg,emit,saved?.job ?? null)
     this.sync()
   }
-  private sync() {
-    invalidate(this.book,this.settings,this.db.cache)
-    this.db.save(this.book,this.queue.job)
+  get book(): Book {
+    if (!this.currentBook) throw new Error('请先导入或打开一部作品。')
+    return this.currentBook
   }
-  state(): State { return {book:this.book, settings:this.settings, books:this.db.list(), job:this.queue.job} }
+  private sync(book = this.currentBook, job = this.queue.job) {
+    if (!book) return
+    invalidate(book,this.settings,this.db.cache)
+    this.db.save(book,job)
+  }
+  state(): State { return {book:this.currentBook, settings:this.settings, books:this.db.list(), job:this.queue.job} }
   private getKey(p: Provider, key?: string) {
     if (key !== undefined) return key
     const saved = this.settings.providers.find(old => old.id === p.id)
@@ -74,36 +79,65 @@ export class Studio {
   }
   async dispatch(cmd: Command, outputs?: Output[]) {
     if (cmd.type === 'pause' || cmd.type === 'resume' || cmd.type === 'cancel' || cmd.type === 'dismiss') {
-      await this.queue.control(this.book,cmd.type)
+      if (this.currentBook) await this.queue.control(this.currentBook,cmd.type)
       return this.state()
     }
-    if (this.queue.busy && cmd.type !== 'chapter') throw new Error('请等待当前任务完成或先停止任务。')
-    const book = this.book
+    if ((this.queue.busy || active(this.queue.job)) && cmd.type !== 'chapter') throw new Error('请等待当前任务完成或先停止任务。')
     switch (cmd.type) {
-      case 'create':
-        this.book = makeBook(cmd.title,cmd.text); this.queue.job = null; this.sync(); break
+      case 'create': {
+        const book = makeBook(cmd.title,cmd.text)
+        this.sync(book,null)
+        this.currentBook = book; this.queue.job = null; break
+      }
       case 'open': {
         const saved = this.db.load(cmd.id)!
-        this.book = saved.book; this.queue.job = saved.job; this.sync(); break
+        this.sync(saved.book,saved.job)
+        this.currentBook = saved.book; this.queue.job = saved.job; break
       }
-      case 'chapter':
+      case 'removeBook': {
+        if (cmd.id !== this.book.id) throw new Error('只能删除当前作品。')
+        const next = this.db.removeBook(cmd.id)
+        if (next) invalidate(next.book,this.settings,this.db.cache)
+        this.currentBook = next?.book ?? null; this.queue.job = next?.job ?? null; break
+      }
+      case 'removeChapter': {
+        const book = removeChapter(this.book,cmd.id)
+        this.db.removeChapter(book,cmd.id)
+        this.currentBook = book; this.queue.job = null; break
+      }
+      case 'removeSegment': {
+        const { book, chapter } = removeSegment(this.book,cmd.id)
+        this.db.save(book,null,[chapter])
+        this.currentBook = book; this.queue.job = null; break
+      }
+      case 'chapter': {
+        const book = this.book
         if (!book.chapters.some(ch => ch.id === cmd.id)) throw new Error('章节不存在。')
         book.chapterId = cmd.id; this.db.save(book,this.queue.job,[]); break
+      }
       case 'role':
         if (cmd.role.voiceId && !this.settings.voices.some(v => v.id === cmd.role.voiceId)) throw new Error('音色不存在。')
-        setRole(book,cmd.role); this.sync(); break
+        setRole(this.book,cmd.role); this.sync(); break
       case 'mergeRole':
-        mergeRole(book,cmd.from,cmd.into); this.sync(); break
+        mergeRole(this.book,cmd.from,cmd.into); this.sync(); break
       case 'line': {
+        const book = this.book
         const chapter = editLine(book,cmd)
         invalidate(book,this.settings,this.db.cache,[chapter])
         this.db.save(book,this.queue.job,[chapter]); break
       }
-      case 'export':
+      case 'export': {
+        const book = this.book
         if (!outputs?.length || outputs.some(o => !o.lines.length || o.lines.some(l => !l.audio))) throw new Error('请先完成所有片段的配音。')
+        // 文件对话框打开时可能切换作品或删除内容，不启动引用旧台词的导出。
+        const selected = new Set(scopeLines(book,cmd.scope))
+        if (outputs.some(o => o.lines.some(line => !selected.has(line)))) throw new Error('导出范围已变更，请重新选择。')
         this.queue.start(book,this.settings,'export',cmd.scope,outputs); break
+      }
+      case 'annotate':
+        this.queue.start(this.book,this.settings,cmd.type,cmd.scope,[],cmd.mode); break
       case 'analyze': case 'direct': case 'synthesize':
-        this.queue.start(book,this.settings,cmd.type,cmd.scope); break
+        this.queue.start(this.book,this.settings,cmd.type,cmd.scope); break
       default: this.saveSettings(cmd as SettingsChange)
     }
     return this.state()
@@ -111,8 +145,14 @@ export class Studio {
   async audio(id: string) {
     const line = scopeLines(this.book,{segmentId:id})[0]
     if (!line?.audio) throw new Error('该句还没有生成音频。')
-    try { return {mime:'audio/wav', bytes:await readFile(join(this.db.cache,line.audio + '.wav'))} }
-    catch { delete line.audio; this.sync(); throw new Error('音频缓存不存在，请重新生成。') }
+    const audio = line.audio
+    try { return {mime:'audio/wav', bytes:await readFile(join(this.db.cache,audio + '.wav'))} }
+    catch {
+      if (this.currentBook && line.audio === audio && scopeLines(this.currentBook,{segmentId:id})[0] === line) {
+        delete line.audio; this.sync()
+      }
+      throw new Error('音频缓存不存在，请重新生成。')
+    }
   }
   async test(provider: Provider, key: string | undefined, voiceId: string) {
     validateProvider(provider)

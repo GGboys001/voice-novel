@@ -179,8 +179,7 @@ describe('本地模拟 LLM/TTS 端到端完整工作流', () => {
       // 3. LLM 标注说话人（包含 1 条模型无法确定的待确认句）
       await studio.dispatch({ type: 'analyze', scope: {} })
       await studio.queue.wait()
-      expect(studio.queue.job?.state).toBe('finished')
-      expect(studio.queue.job?.failed).toBe(1)
+      expect(studio.queue.job).toMatchObject({ state: 'finished', failed: 0, pending: 1 })
 
       const ch1 = studio.book.chapters[0]
       const ch2 = studio.book.chapters[1]

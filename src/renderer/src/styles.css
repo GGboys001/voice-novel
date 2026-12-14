@@ -505,6 +505,23 @@ textarea:focus-visible {
   gap: 4px;
 }
 
+.vn-chapter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.vn-chapter-row .vn-delete-trigger {
+  width: 28px;
+  height: 28px;
+}
+
+.vn-delete-trigger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 .vn-chapter-item {
   position: relative;
   display: flex;
@@ -905,8 +922,15 @@ textarea:focus-visible {
   gap: 6px;
 }
 
+.vn-role-provider {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .vn-role-voice-row select {
   flex: 1;
+  min-width: 0;
   min-height: 36px;
   padding: 4px 8px;
   border: 1px solid var(--border);
@@ -1068,6 +1092,15 @@ textarea:focus-visible {
   overflow: hidden;
 }
 
+.vn-remove-dialog {
+  width: min(460px, 92vw);
+}
+
+.vn-remove-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .vn-dialog-head {
   display: flex;
   align-items: center;
@@ -1100,6 +1133,120 @@ textarea:focus-visible {
   background: var(--surface-alt);
 }
 
+.vn-guide-dialog {
+  width: min(840px, 94vw);
+  height: min(620px, 88vh);
+}
+
+.vn-guide-dialog .vn-dialog-head p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.vn-guide-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.vn-guide-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.vn-guide-nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.vn-guide-nav button:hover { border-color: var(--border); }
+.vn-guide-nav button[aria-current] {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-fg);
+  font-weight: 600;
+}
+
+.vn-guide-nav button span {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vn-guide-page {
+  min-height: 0;
+  padding: 18px clamp(12px, 3vw, 30px);
+  overflow-y: auto;
+  line-height: 1.65;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.vn-guide-page h3 { margin: 0 0 12px; font-size: 21px; }
+.vn-guide-page p, .vn-guide-page ol, .vn-guide-faq { margin: 0 0 12px; }
+.vn-guide-page ol, .vn-chapter-guide ul { padding-inline-start: 1.5em; }
+.vn-guide-page li + li, .vn-chapter-guide li + li { margin-top: 6px; }
+.vn-guide-note {
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: var(--radius);
+}
+
+.vn-guide-faq dt { font-weight: 600; }
+.vn-guide-faq dd { margin: 3px 0 12px; color: var(--text-muted); }
+.vn-guide-progress { margin-inline-end: auto; color: var(--text-muted); font-size: 12px; }
+.vn-guide-dialog .vn-dialog-foot .vn-btn { min-height: 36px; }
+
+.vn-chapter-guide { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.vn-chapter-guide p, .vn-chapter-guide ul { margin: 8px 0; }
+.vn-chapter-guide code, .vn-guide-page code { color: var(--primary-fg); }
+.vn-chapter-guide pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.vn-import-guide {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.vn-import-guide summary { color: var(--primary-fg); font-weight: 600; cursor: pointer; }
+
+@media (max-width: 680px) {
+  .vn-guide-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .vn-guide-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .vn-guide-nav button { justify-content: center; gap: 4px; }
+}
+
 .vn-field {
   display: flex;
   flex-direction: column;
@@ -1120,6 +1267,59 @@ textarea:focus-visible {
   background: var(--input-bg);
   color: var(--text);
   font-weight: 400;
+}
+
+.vn-annotation-options {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vn-annotation-options legend {
+  padding: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vn-annotation-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.vn-annotation-options label + label { margin-top: 5px; }
+.vn-annotation-options label:has(:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+}
+
+.vn-annotation-options small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.vn-annotation-options input,
+.vn-annotation-filters input { accent-color: var(--primary); }
+
+.vn-annotation-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+.vn-annotation-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
 }
 
 .vn-summary-grid {

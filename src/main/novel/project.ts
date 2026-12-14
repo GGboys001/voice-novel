@@ -48,6 +48,23 @@ export function mergeRole(book: Book, from: string, into: string) {
   }
 }
 
+export function removeChapter(book: Book, id: string): Book {
+  const index = book.chapters.findIndex(ch => ch.id === id)
+  if (index < 0) throw new Error('章节不存在。')
+  if (book.chapters.length === 1) throw new Error('每部作品至少保留一章。')
+  const chapters = book.chapters.filter(ch => ch.id !== id)
+  const chapterId = book.chapterId === id ? (chapters[index] ?? chapters[index - 1]).id : book.chapterId
+  return { ...book, chapters, chapterId }
+}
+
+export function removeSegment(book: Book, id: string) {
+  const original = book.chapters.find(ch => ch.segments.some(line => line.id === id))
+  if (!original) throw new Error('台词不存在。')
+  if (original.segments.length === 1) throw new Error('每章至少保留一条台词。')
+  const chapter = { ...original, segments: original.segments.filter(line => line.id !== id) }
+  return { book: { ...book, chapters: book.chapters.map(ch => ch === original ? chapter : ch) }, chapter }
+}
+
 export function editLine(book: Book, cmd: Extract<Command, {type: 'line'}>) {
   const chapter = book.chapters.find(ch => ch.segments.some(s => s.id === cmd.id))
   if (!chapter || (cmd.roleId && !book.roles.some(r => r.id === cmd.roleId))) throw new Error('找不到片段或角色。')
